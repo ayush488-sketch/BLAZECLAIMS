@@ -1,0 +1,55 @@
+prefix: "<gradient:#ff6a00:#ffcc00><bold>BLAZECLAIMS</bold></gradient> <dark_gray>»</dark_gray> "
+
+commands:
+  players-only: "Only players can use this command."
+  no-permission: "<red>You do not have permission to do that!"
+  usage: "<yellow>Usage: /claims <claim|unclaim|trust|untrust|menu|border|info>"
+  unexpected-error: "<red>An issue occurred while running that command. Please try again."
+
+claiming:
+  claimed: "<green>This chunk has been claimed for your land!"
+  unclaimed: "<yellow>This chunk has been unclaimed."
+  already-claimed: "<red>This chunk is already claimed by <white>{owner}</white>!"
+  not-claimed: "<red>This chunk is not claimed by anyone!"
+  not-owner: "<red>Only the land owner can perform this action!"
+  limit-reached: "<red>You have reached your maximum claim limit of <white>{limit}</white>!"
+
+trust:
+  trust-usage: "<yellow>Usage: /claims trust <playerName>"
+  untrust-usage: "<yellow>Usage: /claims untrust <playerName>"
+  already-owner: "<yellow>The land owner already has full access."
+  player-trusted: "<green>Trusted <white>{player}</white> in this land."
+  player-untrusted: "<yellow>Untrusted <white>{player}</white> from this land."
+
+info-and-border:
+  border-shown: "<aqua>Displaying chunk border."
+  unclaimed-status: "<green><bold>WILDERNESS</bold></green> <dark_gray>-</dark_gray> <red>You're in danger zone!</red>"
+  claimed-info: "<gold>Owner: <white>{owner}</white> <gray>| Trusted: <aqua>{trusted_count}</aqua>"
+
+protection:
+  break-denied: "<red>You cannot break blocks in this claimed land!"
+  place-denied: "<red>You cannot place blocks in this claimed land!"
+  interact-denied: "<red>You cannot interact with blocks in this claimed land!"
+  container-denied: "<red>Container access is disabled in this land!"
+  door-denied: "<red>Doors and switches are disabled in this land!"
+  pvp-denied: "<red>PvP is disabled in this claimed land!"
+
+titles:
+  wilderness-title: "<green><bold>WILDERNESS</bold></green>"
+  wilderness-subtitle: "<green><bold>Feel the wild</bold></green>"
+  wilderness-actionbar: "<red>You're in danger zone!</red>"
+  claimed-title: "<gold><bold>{owner}'s Land</bold></gold>"
+  claimed-subtitle: "<yellow>Role: <white>{role}</white></yellow>"
+
+gui:
+  must-claim-first: "<red>Claim this chunk first (<white>/claims claim</white>) to open settings!"
+  owner-only-menu: "<red>Only the land owner can modify land settings!"
+  flag-toggled: "<yellow>Flag <white>{flag}</white> is now {status}<yellow>!"
+  status-enabled: "<green>ENABLED"
+  status-disabled: "<red>DISABLED"
+  flag-item-name: "<yellow>Flag: <white>{flag}</white>"
+  flag-item-status-line: "<gray>Status: {status}"
+  flag-item-click-line: "<dark_gray>Click to toggle"
+  border-item-name: "<aqua>Show Chunk Border"
+  border-item-lore: "<gray>View the borders of your current chunk"
+  
