@@ -9,6 +9,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -75,14 +76,27 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
             getServer().getPluginManager().registerEvents(this.guiManager, this);
             getServer().getPluginManager().registerEvents(this.storageManager, this);
 
-            if (getCommand("lands") != null) {
-                getCommand("lands").setTabCompleter(this);
-            }
+            registerCommandExecutor("lands");
+            registerCommandExecutor("land");
+            registerCommandExecutor("claim");
+            registerCommandExecutor("claims");
+            registerCommandExecutor("unclaim");
+            registerCommandExecutor("trust");
+            registerCommandExecutor("bank");
+            registerCommandExecutor("fly");
 
             startUpkeepTask();
             getLogger().info("BLAZECLAIMS enabled successfully.");
         } catch (Exception ex) {
             getLogger().severe("Failed to initialize BLAZECLAIMS cleanly: " + ex.getMessage());
+        }
+    }
+
+    private void registerCommandExecutor(String name) {
+        PluginCommand cmd = getCommand(name);
+        if (cmd != null) {
+            cmd.setExecutor(this);
+            cmd.setTabCompleter(this);
         }
     }
 
@@ -390,9 +404,6 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
             if (sender == null || command == null) return false;
             String cmdName = command.getName().toLowerCase(Locale.ROOT);
             String usedLabel = (label != null && !label.isBlank()) ? label.toLowerCase(Locale.ROOT) : cmdName;
-            if (!cmdName.equals("lands") && !cmdName.equals("land") && !cmdName.equals("claim") && !cmdName.equals("claims") && !cmdName.equals("unclaim") && !cmdName.equals("trust") && !cmdName.equals("bank") && !cmdName.equals("fly")) {
-                return false;
-            }
 
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(getMessageRaw("commands.players-only", "Only players can use this command."));
@@ -404,7 +415,7 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                 return true;
             }
 
-            String[] effectiveArgs = normalizeArgs(usedLabel, args);
+            String[] effectiveArgs = normalizeArgs(cmdName, args);
             if (effectiveArgs.length == 0) {
                 sendHelp(player);
                 return true;
@@ -446,6 +457,4 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                         player.sendMessage(msg(getMessageRaw("claiming.already-claimed", "<red>A land with that name already exists!")));
                         return true;
                     }
-                    if (autoSave) claimManager.saveClaims();
-                    player.sendMessage(msg(getMessageRaw("claiming.land-created", "<green>Created land <white>{land}</white>!")
-                            .replace
+  
