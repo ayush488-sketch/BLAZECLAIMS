@@ -453,4 +453,307 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                     loadDefaultFlags();
                     claimManager.loadClaims();
                     if (regionManager != null) {
+                            @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        try {
+            if (sender == null || command == null) return false;
+            String cmdName = command.getName().toLowerCase(Locale.ROOT);
+            String usedLabel = (label != null && !label.isBlank()) ? label.toLowerCase(Locale.ROOT) : cmdName;
+
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(getMessageRaw("commands.players-only", "Only players can use this command."));
+                return true;
+            }
+
+            if (!player.hasPermission("blazeclaims.use")) {
+                player.sendMessage(msg(getMessageRaw("commands.no-permission", "<red>You do not have permission to do that!")));
+                return true;
+            }
+
+            String[] effectiveArgs = normalizeArgs(cmdName, args);
+            if (effectiveArgs.length == 0) {
+                sendHelp(player);
+                return true;
+            }
+
+            String sub = effectiveArgs[0].toLowerCase(Locale.ROOT);
+            Chunk chunk = player.getLocation().getChunk();
+            LandData chunkLand = claimManager.getClaim(chunk);
+            boolean isAdmin = player.hasPermission("blazeclaims.admin");
+            boolean allowBypass = getConfig().getBoolean("settings.allow-admin-bypass", true) && isAdmin;
+            boolean autoSave = getConfig().getBoolean("settings.auto-save-on-change", true);
+
+            switch (sub) {
+                case "help" -> sendHelp(player);
+
+                case "reload" -> {
+                    if (!isAdmin) {
+                        player.sendMessage(msg(getMessageRaw("commands.admin-only", "<red>Only operators or admins can run this command!")));
+                        return true;
+                    }
+                    reloadConfig();
+                    loadMessagesFile();
+                    loadDefaultFlags();
+                    claimManager.loadClaims();
+                    if (regionManager != null) {
+                        regionManager.syncAllRegions();
+                    }
+                    startUpkeepTask();
+                    player.sendMessage(msg(getMessageRaw("commands.reloaded", "<green>BLAZECLAIMS configuration, messages, claims, and region files reloaded!")));
+                }
+
+                case "create" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land create <landName>"));
+                        return true;
+                    }
+                    LandData created = claimManager.createNamedLand(player.getUniqueId(), effectiveArgs[1]);
+                    if (created == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.name-taken", "<red>A land with name <white>{land}</white> already exists!")
+                                .replace("{land}", effectiveArgs[1])));
+                        return true;
+                    }
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.land-created", "<green>Created land <white>{land}</white>!")
+                            .replace("{land}", created.getLandName())));
+                }
+
+                case "rename" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land rename <newName>"));
+                        return true;
+                    }
+                    LandData target = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_SETTINGS);
+                    if (target == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    if (!claimManager.renameLand(target, effectiveArgs[1])) {
+                        player.sendMessage(msg(getMessageRaw("claiming.name-taken", "<red>A land with name <white>{land}</white> already exists!")
+                                .replace("{land}", effectiveArgs[1])));
+                        return true;
+                    }
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.land-renamed", "<green>Renamed land to <white>{land}</white>!")
+                            .replace("{land}", target.getLandName())));
+                }
+
+                case "transfer" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land transfer <playerName>"));
+                        return true;
+                    }
+                    LandData target = chunkLand != null ? chunkLand : claimManager.getLandsByOwner(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (target == null || (!player.getUniqueId().equals(target.getOwner()) && !allowBypass)) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer newOwner = resolveOfflinePlayer(effectiveArgs[1]);
+                    target.setOwner(newOwner.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    String ownerLabel = newOwner.getName() != null ? newOwner.getName() : effectiveArgs[1];
+                    player.sendMessage(msg(getMessageRaw("claiming.land-transferred", "<gold>Transferred ownership of <white>{land}</white> to <white>{owner}</white>!")
+                            .replace("{land}", target.getLandName())
+                            .replace("{owner}", ownerLabel)));
+                }
+
+                case "delete" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land delete <landName>"));
+                        return true;
+                    }
+                    LandData target = claimManager.getLandByName(effectiveArgs[1]);
+                    if (target == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.land-not-found", "<red>Land <white>{land}</white> was not found!")
+                                .replace("{land}", effectiveArgs[1])));
+                        return true;
+                    }
+                    if (!player.getUniqueId().equals(target.getOwner()) && !allowBypass) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    claimManager.deleteLandByName(target.getLandName());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.land-deleted", "<yellow>Deleted land <white>{land}</white> and removed its claims.")
+                            .replace("{land}", target.getLandName())));
+                }
+
+                case "claim" -> {
+                    if (chunkLand != null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.already-claimed", "<red>This chunk is already claimed by <white>{owner}</white> (<white>{land}</white>)!")
+                                .replace("{owner}", getOwnerName(chunkLand.getOwner()))
+                                .replace("{land}", chunkLand.getLandName())));
+                        return true;
+                    }
+                    int limit = getConfig().getInt("settings.default-claim-limit", 10);
+                    if (!allowBypass && claimManager.countPlayerClaims(player.getUniqueId()) >= limit) {
+                        player.sendMessage(msg(getMessageRaw("claiming.limit-reached", "<red>You have reached your maximum claim limit of <white>{limit}</white>!")
+                                .replace("{limit}", String.valueOf(limit))));
+                        return true;
+                    }
+                    claimManager.claimChunk(chunk, player.getUniqueId(), player.getName());
+                    if (autoSave) claimManager.saveClaims();
+                    LandData claimedLand = claimManager.getClaim(chunk);
+                    String landLabel = claimedLand != null ? claimedLand.getLandName() : player.getName();
+                    player.sendMessage(msg(getMessageRaw("claiming.claimed", "<green>Claimed this chunk for <white>{land}</white>!")
+                            .replace("{land}", landLabel)));
+                    showChunkBorder(player, chunk);
+                }
+
+                case "unclaim" -> {
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("all")) {
+                        int count = claimManager.countPlayerClaims(player.getUniqueId());
+                        int seconds = Math.max(5, getConfig().getInt("settings.confirm-timeout-seconds", 20));
+                        String confirmCmd = usedLabel.equals("unclaim") ? "unclaim" : usedLabel + " unclaim";
+                        pendingUnclaims.put(player.getUniqueId(), new PendingUnclaim(confirmCmd, System.currentTimeMillis() + (seconds * 1000L)));
+                        player.sendMessage(msg(getMessageRaw("claiming.confirm-required", "<gold>Warning: Type <white>/{cmd} confirm</white> within <white>{seconds}s</white> to unclaim all (<white>{count}</white> chunks)!")
+                                .replace("{cmd}", confirmCmd)
+                                .replace("{seconds}", String.valueOf(seconds))
+                                .replace("{count}", String.valueOf(count))));
+                        return true;
+                    }
+
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("confirm")) {
+                        PendingUnclaim pending = pendingUnclaims.remove(player.getUniqueId());
+                        if (pending == null || System.currentTimeMillis() > pending.expiresAt()) {
+                            player.sendMessage(msg(getMessageRaw("claiming.nothing-to-confirm", "<gray>You have no pending unclaim confirmation.")));
+                            return true;
+                        }
+                        int removed = claimManager.unclaimAllForOwner(player.getUniqueId());
+                        if (autoSave) claimManager.saveClaims();
+                        player.sendMessage(msg(getMessageRaw("claiming.unclaimed-all", "<yellow>Unclaimed all <white>{count}</white> of your chunks.")
+                                .replace("{count}", String.valueOf(removed))));
+                        return true;
+                    }
+
+                    if (chunkLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-claimed", "<red>This chunk is not claimed!")));
+                        return true;
+                    }
+                    if (!player.getUniqueId().equals(chunkLand.getOwner()) && !allowBypass) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    claimManager.unclaimChunk(chunk);
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.unclaimed", "<yellow>Unclaimed this chunk.")));
+                }
+
+                case "accept" -> {
+                    PendingInvite inv = pendingInvites.remove(player.getUniqueId());
+                    if (inv == null || System.currentTimeMillis() > inv.expiresAt()) {
+                        player.sendMessage(msg(getMessageRaw("trust-and-ban.no-invite", "<red>You do not have any pending trust invite.")));
+                        return true;
+                    }
+                    LandData targetLand = claimManager.getLandById(inv.landId());
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.land-not-found", "<red>Land was not found!")));
+                        return true;
+                    }
+                    targetLand.trustPlayer(player.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.invite-accepted", "<green>You are now trusted in land <white>{land}</white>!")
+                            .replace("{land}", targetLand.getLandName())));
+                }
+
+                case "trust" -> {
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("accept")) {
+                        PendingInvite inv = pendingInvites.remove(player.getUniqueId());
+                        if (inv == null || System.currentTimeMillis() > inv.expiresAt()) {
+                            player.sendMessage(msg(getMessageRaw("trust-and-ban.no-invite", "<red>You do not have any pending trust invite.")));
+                            return true;
+                        }
+                        LandData targetLand = claimManager.getLandById(inv.landId());
+                        if (targetLand == null) {
+                            player.sendMessage(msg(getMessageRaw("claiming.land-not-found", "<red>Land was not found!")));
+                            return true;
+                        }
+                        targetLand.trustPlayer(player.getUniqueId());
+                        if (autoSave) claimManager.saveClaims();
+                        player.sendMessage(msg(getMessageRaw("trust-and-ban.invite-accepted", "<green>You are now trusted in land <white>{land}</white>!")
+                                .replace("{land}", targetLand.getLandName())));
+                        return true;
+                    }
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg(getMessageRaw("trust-and-ban.trust-usage", "<yellow>Usage: /trust <playerName> or /trust accept")));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_MEMBERS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer target = resolveOfflinePlayer(effectiveArgs[1]);
+                    pendingInvites.put(target.getUniqueId(), new PendingInvite(targetLand.getLandId(), player.getUniqueId(), System.currentTimeMillis() + 60_000L));
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.invite-sent", "<green>Sent a land trust invite to <white>{player}</white>.")
+                            .replace("{player}", target.getName() != null ? target.getName() : effectiveArgs[1])));
+                    if (target.isOnline() && target.getPlayer() != null) {
+                        target.getPlayer().sendMessage(msg(getMessageRaw("trust-and-ban.invite-received", "<gold><white>{inviter}</white> invited you to land <white>{land}</white>. Type <white>/trust accept</white>!")
+                                .replace("{inviter}", player.getName())
+                                .replace("{land}", targetLand.getLandName())));
+                    }
+                }
+
+                case "untrust" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land untrust <playerName>"));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_MEMBERS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer target = resolveOfflinePlayer(effectiveArgs[1]);
+                    targetLand.untrustPlayer(target.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.untrusted", "<yellow>Removed <white>{player}</white> from trusted members.")
+                            .replace("{player}", target.getName() != null ? target.getName() : effectiveArgs[1])));
+                }
+
+                case "role" -> {
+                    if (effectiveArgs.length < 3) {
+                        player.sendMessage(msg(getMessageRaw("trust-and-ban.role-usage", "<yellow>Usage: /land role <playerName> <coowner|member|visitor>")));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_MEMBERS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer target = resolveOfflinePlayer(effectiveArgs[1]);
+                    LandData.Role newRole;
+                    try {
+                        newRole = LandData.Role.valueOf(effectiveArgs[2].toUpperCase(Locale.ROOT));
+                    } catch (IllegalArgumentException ex) {
+                        player.sendMessage(msg(getMessageRaw("trust-and-ban.role-usage", "<yellow>Usage: /land role <playerName> <coowner|member|visitor>")));
+                        return true;
+                    }
+                    targetLand.setRole(target.getUniqueId(), newRole);
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.role-updated", "<green>Updated <white>{player}</white>'s role in <white>{land}</white> to <aqua>{role}</aqua>.")
+                            .replace("{player}", target.getName() != null ? target.getName() : effectiveArgs[1])
+                            .replace("{land}", targetLand.getLandName())
+                            .replace("{role}", newRole.name())));
+                }
+
+                case "ban" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land ban <playerName>"));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_MEMBERS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer target = resolveOfflinePlayer(effectiveArgs[1]);
+                    targetLand.banPlayer(target.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.banned", "<red>Banned <white>{player}</white> from this land.")
+                            .replace("{player}", target.getName() != null ? target.getName() : effectiveArgs[1])));
+                }
+
+                case "unban" -> {
+                    if (effectiveArgs.length < 2 || effectiveArg
   
