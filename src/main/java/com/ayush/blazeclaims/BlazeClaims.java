@@ -149,24 +149,36 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
             }
             double costPerChunk = Math.max(0.0, getConfig().getDouble("settings.upkeep-cost-per-chunk", 10.0));
             if (costPerChunk <= 0.0) return;
+            int maxMissed = Math.max(1, getConfig().getInt("settings.upkeep-missed-cycles-before-unclaim", 3));
 
-            for (LandData land : claimManager.getAllLands()) {
+            for (LandData land : new ArrayList<>(claimManager.getAllLands())) {
                 if (land == null || land.getChunkKeys().isEmpty()) continue;
                 double totalCost = land.getChunkKeys().size() * costPerChunk;
                 String costText = formatMoney(totalCost);
+                Player ownerOnline = land.getOwner() != null ? Bukkit.getPlayer(land.getOwner()) : null;
+
                 if (land.withdrawBank(totalCost)) {
-                    Player ownerOnline = land.getOwner() != null ? Bukkit.getPlayer(land.getOwner()) : null;
+                    land.resetMissedUpkeepCycles();
                     if (ownerOnline != null && ownerOnline.isOnline()) {
                         ownerOnline.sendMessage(msg(getMessageRaw("claiming.upkeep-charged", "<yellow>Land <white>{land}</white> upkeep of <red>${cost}</red> deducted from bank.")
                                 .replace("{land}", land.getLandName())
                                 .replace("{cost}", costText)));
                     }
                 } else {
-                    Player ownerOnline = land.getOwner() != null ? Bukkit.getPlayer(land.getOwner()) : null;
-                    if (ownerOnline != null && ownerOnline.isOnline()) {
-                        ownerOnline.sendMessage(msg(getMessageRaw("claiming.upkeep-warning", "<red>Warning: Land <white>{land}</white> could not pay upkeep of <white>${cost}</white>!")
+                    land.incrementMissedUpkeepCycles();
+                    if (land.getMissedUpkeepCycles() >= maxMissed) {
+                        String expiredName = land.getLandName();
+                        claimManager.expireLandClaims(land);
+                        if (ownerOnline != null && ownerOnline.isOnline()) {
+                            ownerOnline.sendMessage(msg(getMessageRaw("claiming.upkeep-expired", "<red>Land <white>{land}</white> lost its claims due to unpaid upkeep!")
+                                    .replace("{land}", expiredName)));
+                        }
+                    } else if (ownerOnline != null && ownerOnline.isOnline()) {
+                        ownerOnline.sendMessage(msg(getMessageRaw("claiming.upkeep-warning", "<red>Warning: Land <white>{land}</white> missed upkeep (<white>${cost}</white>)! Strike <white>{missed}/{max}</white>.")
                                 .replace("{land}", land.getLandName())
-                                .replace("{cost}", costText)));
+                                .replace("{cost}", costText)
+                                .replace("{missed}", String.valueOf(land.getMissedUpkeepCycles()))
+                                .replace("{max}", String.valueOf(maxMissed))));
                     }
                 }
             }
@@ -388,7 +400,7 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
     private void sendHelp(Player player) {
         player.sendMessage(rawComponent(getMessageRaw("help.header", "<gold><bold>=== BLAZECLAIMS COMMANDS ===</bold></gold>")));
         player.sendMessage(rawComponent(getMessageRaw("help.line-claim", "<yellow>/land claim <gray>| <white>/claim <gray>- Claim current chunk")));
-        player.sendMessage(rawComponent(getMessageRaw("help.line-create", "<yellow>/land create <name> <gray>| <white>delete <name> <gray>| <white>info <gray>- Manage named lands")));
+        player.sendMessage(rawComponent(getMessageRaw("help.line-create", "<yellow>/land create <name> <gray>| <white>delete <name> <gray>| <white>rename <newName> <gray>| <white>transfer <player> <gray>| <white>info")));
         player.sendMessage(rawComponent(getMessageRaw("help.line-unclaim", "<yellow>/land unclaim <gray>| <white>unclaim all <gray>| <white>unclaim confirm")));
         player.sendMessage(rawComponent(getMessageRaw("help.line-trust", "<yellow>/trust <player> <gray>| <white>/trust accept <gray>| <white>/land members <gray>| <white>role <player> <role>")));
         player.sendMessage(rawComponent(getMessageRaw("help.line-ban", "<yellow>/land ban <player> <gray>| <white>/lands unban <player> <gray>| <white>/land leave <name>")));
@@ -441,20 +453,4 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                     loadDefaultFlags();
                     claimManager.loadClaims();
                     if (regionManager != null) {
-                        regionManager.syncAllRegions();
-                    }
-                    startUpkeepTask();
-                    player.sendMessage(msg(getMessageRaw("commands.reloaded", "<green>BLAZECLAIMS configuration, messages, claims, and region files reloaded!")));
-                }
-
-                case "create" -> {
-                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
-                        player.sendMessage(msg("<yellow>Usage: /land create <landName>"));
-                        return true;
-                    }
-                    LandData created = claimManager.createNamedLand(player.getUniqueId(), effectiveArgs[1]);
-                    if (created == null) {
-                        player.sendMessage(msg(getMessageRaw("claiming.already-claimed", "<red>A land with that name already exists!")));
-                        return true;
-                    }
   
