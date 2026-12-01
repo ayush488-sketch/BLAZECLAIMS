@@ -109,6 +109,17 @@ public class ClaimManager {
         return created;
     }
 
+    public boolean renameLand(LandData land, String newName) {
+        if (land == null || newName == null || newName.isBlank()) return false;
+        String cleaned = newName.trim();
+        LandData existing = getLandByName(cleaned);
+        if (existing != null && !existing.getLandId().equals(land.getLandId())) {
+            return false;
+        }
+        land.setLandName(cleaned);
+        return true;
+    }
+
     public boolean deleteLandByName(String name) {
         LandData target = getLandByName(name);
         if (target == null) return false;
@@ -117,6 +128,15 @@ public class ClaimManager {
         }
         landsById.remove(target.getLandId());
         return true;
+    }
+
+    public void expireLandClaims(LandData land) {
+        if (land == null) return;
+        for (String key : new ArrayList<>(land.getChunkKeys())) {
+            chunkToLandId.remove(key);
+        }
+        land.clearChunkKeys();
+        land.resetMissedUpkeepCycles();
     }
 
     private String makeUniqueName(String base) {
@@ -216,6 +236,7 @@ public class ClaimManager {
                 String name = yaml.getString(path + ".name", "Land");
                 LandData land = new LandData(landId, name, ownerId, plugin.getDefaultFlags());
                 land.setBankBalance(yaml.getDouble(path + ".bank", 0.0));
+                land.setMissedUpkeepCycles(yaml.getInt(path + ".missed-upkeep", 0));
                 land.setSpawnLocation(LandData.deserializeLocation(yaml.getString(path + ".spawn")));
 
                 for (String key : yaml.getStringList(path + ".chunks")) {
@@ -291,6 +312,7 @@ public class ClaimManager {
                 yaml.set(path + ".name", land.getLandName());
                 yaml.set(path + ".owner", land.getOwner().toString());
                 yaml.set(path + ".bank", land.getBankBalance());
+                yaml.set(path + ".missed-upkeep", land.getMissedUpkeepCycles());
 
                 String spawnStr = LandData.serializeLocation(land.getSpawnLocation());
                 if (spawnStr != null) {
@@ -329,5 +351,5 @@ public class ClaimManager {
             plugin.getLogger().warning("Unexpected error while saving claims.yml: " + ex.getMessage());
         }
     }
-      }
-                                            
+    }
+        
