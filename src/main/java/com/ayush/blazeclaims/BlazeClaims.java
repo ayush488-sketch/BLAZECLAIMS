@@ -453,50 +453,7 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                     loadDefaultFlags();
                     claimManager.loadClaims();
                     if (regionManager != null) {
-                            @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        try {
-            if (sender == null || command == null) return false;
-            String cmdName = command.getName().toLowerCase(Locale.ROOT);
-            String usedLabel = (label != null && !label.isBlank()) ? label.toLowerCase(Locale.ROOT) : cmdName;
-
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage(getMessageRaw("commands.players-only", "Only players can use this command."));
-                return true;
-            }
-
-            if (!player.hasPermission("blazeclaims.use")) {
-                player.sendMessage(msg(getMessageRaw("commands.no-permission", "<red>You do not have permission to do that!")));
-                return true;
-            }
-
-            String[] effectiveArgs = normalizeArgs(cmdName, args);
-            if (effectiveArgs.length == 0) {
-                sendHelp(player);
-                return true;
-            }
-
-            String sub = effectiveArgs[0].toLowerCase(Locale.ROOT);
-            Chunk chunk = player.getLocation().getChunk();
-            LandData chunkLand = claimManager.getClaim(chunk);
-            boolean isAdmin = player.hasPermission("blazeclaims.admin");
-            boolean allowBypass = getConfig().getBoolean("settings.allow-admin-bypass", true) && isAdmin;
-            boolean autoSave = getConfig().getBoolean("settings.auto-save-on-change", true);
-
-            switch (sub) {
-                case "help" -> sendHelp(player);
-
-                case "reload" -> {
-                    if (!isAdmin) {
-                        player.sendMessage(msg(getMessageRaw("commands.admin-only", "<red>Only operators or admins can run this command!")));
-                        return true;
-                    }
-                    reloadConfig();
-                    loadMessagesFile();
-                    loadDefaultFlags();
-                    claimManager.loadClaims();
-                    if (regionManager != null) {
-                        regionManager.syncAllRegions();
+                                                regionManager.syncAllRegions();
                     }
                     startUpkeepTask();
                     player.sendMessage(msg(getMessageRaw("commands.reloaded", "<green>BLAZECLAIMS configuration, messages, claims, and region files reloaded!")));
@@ -755,5 +712,455 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
                 }
 
                 case "unban" -> {
-                    if (effectiveArgs.length < 2 || effectiveArg
-  
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /lands unban <playerName>"));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_MEMBERS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    OfflinePlayer target = resolveOfflinePlayer(effectiveArgs[1]);
+                    targetLand.unbanPlayer(target.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("trust-and-ban.unbanned", "<green>Unbanned <white>{player}</white> from this land.")
+                            .replace("{player}", target.getName() != null ? target.getName() : effectiveArgs[1])));
+                }
+
+                case "members" -> {
+                    LandData targetLand = chunkLand != null ? chunkLand : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-claimed", "<red>This chunk is not claimed!")));
+                        return true;
+                    }
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("gui")) {
+                        guiManager.openMembersMenu(player, targetLand);
+                        return true;
+                    }
+                    List<String> names = new ArrayList<>();
+                    for (UUID u : targetLand.getTrustedPlayers()) {
+                        names.add(getOwnerName(u) + " [" + targetLand.getRole(u).name() + "]");
+                    }
+                    String joined = names.isEmpty() ? "None" : String.join(", ", names);
+                                            player.sendMessage(msg(getMessageRaw("trust-and-ban.members-list", "<gold>Land <white>{land}</white> <gray>| Owner: <white>{owner}</white> <gray>| Trusted: <aqua>{trusted}</aqua>")
+                            .replace("{land}", targetLand.getLandName())
+                            .replace("{owner}", getOwnerName(targetLand.getOwner()))
+                            .replace("{trusted}", joined)));
+                }
+
+                case "leave" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land leave <landName>"));
+                        return true;
+                    }
+                    LandData targetLand = claimManager.getLandByName(effectiveArgs[1]);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.land-not-found", "<red>Land <white>{land}</white> was not found!")
+                                .replace("{land}", effectiveArgs[1])));
+                        return true;
+                    }
+                    if (player.getUniqueId().equals(targetLand.getOwner())) {
+                        player.sendMessage(msg(getMessageRaw("claiming.cannot-leave-owner", "<red>Owners cannot leave their own land. Use <white>/land delete {land}</white> instead.")
+                                .replace("{land}", targetLand.getLandName())));
+                        return true;
+                    }
+                    targetLand.untrustPlayer(player.getUniqueId());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.land-left", "<yellow>You left land <white>{land}</white>.")
+                            .replace("{land}", targetLand.getLandName())));
+                }
+
+                case "setspawn" -> {
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_WARPS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    targetLand.setSpawnLocation(player.getLocation());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("claiming.spawn-set", "<green>Land spawn set to your current location!")));
+                }
+
+                case "spawn" -> {
+                    LandData targetLand = chunkLand != null ? chunkLand : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null || targetLand.getSpawnLocation() == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.spawn-not-set", "<red>No land spawn has been set yet!")));
+                        return true;
+                    }
+                    teleportWithWarmup(player, targetLand.getSpawnLocation(), getMessageRaw("claiming.spawn-teleported", "<green>Teleported to land spawn!"));
+                }
+
+                case "setwarp" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land setwarp <warpName>"));
+                        return true;
+                    }
+                    LandData targetLand = resolveEditableLand(player, chunk, allowBypass, LandData.LandAction.MANAGE_WARPS);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    targetLand.setWarp(effectiveArgs[1], player.getLocation());
+                    if (autoSave) claimManager.saveClaims();
+                    player.sendMessage(msg(getMessageRaw("warps-bank-storage.warp-set", "<green>Set warp <white>{warp}</white> for land <white>{land}</white>.")
+                            .replace("{warp}", effectiveArgs[1])
+                            .replace("{land}", targetLand.getLandName())));
+                }
+
+                case "warps" -> {
+                    LandData targetLand = chunkLand != null ? chunkLand : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-claimed", "<red>This chunk is not claimed!")));
+                        return true;
+                    }
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("gui")) {
+                        guiManager.openWarpsMenu(player, targetLand);
+                        return true;
+                    }
+                    String list = targetLand.getWarps().isEmpty() ? "None" : String.join(", ", targetLand.getWarps().keySet());
+                    player.sendMessage(msg(getMessageRaw("warps-bank-storage.warps-list", "<gold>Warps in <white>{land}</white>: <aqua>{warps}</aqua>")
+                            .replace("{land}", targetLand.getLandName())
+                            .replace("{warps}", list)));
+                }
+
+                case "warp" -> {
+                    if (effectiveArgs.length < 2 || effectiveArgs[1].isBlank()) {
+                        player.sendMessage(msg("<yellow>Usage: /land warp <warpName>"));
+                        return true;
+                    }
+                    LandData targetLand = chunkLand != null ? chunkLand : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null || targetLand.getWarp(effectiveArgs[1]) == null) {
+                        player.sendMessage(msg(getMessageRaw("warps-bank-storage.warp-not-found", "<red>Warp <white>{warp}</white> not found!")
+                                .replace("{warp}", effectiveArgs[1])));
+                        return true;
+                    }
+                    teleportWithWarmup(player, targetLand.getWarp(effectiveArgs[1]), getMessageRaw("warps-bank-storage.warp-teleported", "<green>Teleported to warp <white>{warp}</white>!")
+                            .replace("{warp}", effectiveArgs[1]));
+                }
+
+                case "storage" -> {
+                    LandData targetLand = (chunkLand != null && chunkLand.isTrusted(player.getUniqueId()))
+                            ? chunkLand
+                            : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null && allowBypass) {
+                        targetLand = chunkLand;
+                    }
+                    if (targetLand == null || (!targetLand.isTrusted(player.getUniqueId()) && !allowBypass)) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                        return true;
+                    }
+                    storageManager.openStorage(player, targetLand);
+                    player.sendMessage(msg(getMessageRaw("warps-bank-storage.storage-opened", "<aqua>Opened storage for land <white>{land}</white>.")
+                            .replace("{land}", targetLand.getLandName())));
+                }
+
+                case "bank" -> {
+                    LandData targetLand = (chunkLand != null)
+                            ? chunkLand
+                            : claimManager.getLandsForMember(player.getUniqueId()).stream().findFirst().orElse(null);
+                    if (targetLand == null) {
+                        player.sendMessage(msg(getMessageRaw("claiming.not-claimed", "<red>This chunk is not claimed!")));
+                        return true;
+                    }
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("gui")) {
+                        guiManager.openBankMenu(player, targetLand);
+                        return true;
+                    }
+                    if (effectiveArgs.length == 1 || effectiveArgs[1].equalsIgnoreCase("money")) {
+                        player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-balance", "<gold>Land <white>{land}</white> Bank Balance: <green>${amount}</green>")
+                                .replace("{land}", targetLand.getLandName())
+                                .replace("{amount}", formatMoney(targetLand.getBankBalance()))));
+                        return true;
+                    }
+                    if (effectiveArgs[1].equalsIgnoreCase("add")) {
+                        if (effectiveArgs.length < 3) {
+                            player.sendMessage(msg("<yellow>Usage: /bank add <amount>"));
+                            return true;
+                        }
+                        double amount = parsePositiveDouble(effectiveArgs[2]);
+                        if (amount <= 0.0) {
+                            player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-invalid-amount", "<red>Enter a valid positive number!")));
+                            return true;
+                        }
+                        if (vaultHook != null && vaultHook.isEconomyAvailable()) {
+                            if (!vaultHook.withdrawPlayer(player, amount)) {
+                                player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-insufficient", "<red>Insufficient funds!")));
+                                return true;
+                            }
+                        }
+                        targetLand.depositBank(amount);
+                        if (autoSave) claimManager.saveClaims();
+                        player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-deposited", "<green>Deposited <white>${amount}</white> into land bank. New balance: <green>${balance}</green>")
+                                .replace("{amount}", formatMoney(amount))
+                                .replace("{balance}", formatMoney(targetLand.getBankBalance()))));
+                        return true;
+                    }
+                    if (effectiveArgs[1].equalsIgnoreCase("take")) {
+                        if (!targetLand.hasAction(player.getUniqueId(), LandData.LandAction.MANAGE_BANK) && !allowBypass) {
+                            player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+                            return true;
+                        }
+                        if (effectiveArgs.length < 3) {
+                            player.sendMessage(msg("<yellow>Usage: /bank take <amount>"));
+                            return true;
+                        }
+                        double amount = parsePositiveDouble(effectiveArgs[2]);
+                        if (amount <= 0.0) {
+                            player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-invalid-amount", "<red>Enter a valid positive number!")));
+                            return true;
+                        }
+                        if (!targetLand.withdrawBank(amount)) {
+                            player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-insufficient", "<red>Insufficient funds!")));
+                            return true;
+                        }
+                        if (vaultHook != null && vaultHook.isEconomyAvailable()) {
+                            vaultHook.depositPlayer(player, amount);
+                        }
+                        if (autoSave) claimManager.saveClaims();
+                        player.sendMessage(msg(getMessageRaw("warps-bank-storage.bank-withdrawn", "<yellow>Withdrew <white>${amount}</white> from land bank. New balance: <green>${balance}</green>")
+                                .replace("{amount}", formatMoney(amount))
+                                .replace("{balance}", formatMoney(targetLand.getBankBalance()))));
+                    }
+                }
+
+                case "baltop" -> {
+                    player.sendMessage(rawComponent(getMessageRaw("toggles.baltop-header", "<gold><bold>=== TOP LAND BANKS ===</bold></gold>")));
+                    List<LandData> top = claimManager.getTopBankLands(10);
+                    int rank = 1;
+                    for (LandData land : top) {
+                        String line = getMessageRaw("toggles.baltop-entry", "<yellow>#{rank} <white>{land}</white> <gray>({owner})</gray> - <green>${balance}</green>")
+                                .replace("{rank}", String.valueOf(rank++))
+                                .replace("{land}", land.getLandName())
+                                .replace("{owner}", getOwnerName(land.getOwner()))
+                                .replace("{balance}", formatMoney(land.getBankBalance()));
+                        player.sendMessage(rawComponent(line));
+                    }
+                }
+
+                case "settings", "flags", "menu" -> guiManager.openMainMenu(player, chunk);
+
+                case "pvp" -> handleDirectFlag(player, chunkLand, allowBypass, autoSave, "pvp", effectiveArgs);
+                case "mobs" -> {
+                    if (effectiveArgs.length >= 3 && effectiveArgs[1].equalsIgnoreCase("spawn")) {
+                        handleDirectFlag(player, chunkLand, allowBypass, autoSave, "mob-spawn", new String[]{"mobs", effectiveArgs[2]});
+                    } else {
+                        player.sendMessage(msg("<yellow>Usage: /land mobs spawn <on|off>"));
+                    }
+                }
+                case "explosion", "explosions" -> {
+                    if (effectiveArgs.length >= 2) {
+                        String second = effectiveArgs[1].toLowerCase(Locale.ROOT);
+                        if ((second.equals("damage") || second.equals("damege")) && effectiveArgs.length >= 3) {
+                            handleDirectFlag(player, chunkLand, allowBypass, autoSave, "explosions", new String[]{"explosion", effectiveArgs[2]});
+                        } else {
+                            handleDirectFlag(player, chunkLand, allowBypass, autoSave, "explosions", effectiveArgs);
+                        }
+                    } else {
+                        player.sendMessage(msg("<yellow>Usage: /lands explosion damage <on|off>"));
+                    }
+                }
+                case "combat" -> handleDirectFlag(player, chunkLand, allowBypass, autoSave, "combat", effectiveArgs);
+
+                case "border" -> {
+                    if (effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("disable")) {
+                        disableChunkBorder(player.getUniqueId());
+                        player.sendMessage(msg(getMessageRaw("toggles.border-disabled", "<gray>Chunk border disabled.")));
+                    } else {
+                        showChunkBorder(player, chunk);
+                        player.sendMessage(msg(getMessageRaw("toggles.border-shown", "<aqua>Chunk border enabled.")));
+                    }
+                }
+
+                case "particles" -> {
+                    boolean enable = effectiveArgs.length < 2 || effectiveArgs[1].equalsIgnoreCase("on");
+                    setParticlesEnabled(player.getUniqueId(), enable);
+                    if (!enable) disableChunkBorder(player.getUniqueId());
+                    player.sendMessage(msg(getMessageRaw("toggles.particles-toggled", "<aqua>Border particles set to <white>{state}</white>.")
+                            .replace("{state}", enable ? "ON" : "OFF")));
+                }
+
+                case "fly" -> {
+                    boolean disable = effectiveArgs.length >= 2 && effectiveArgs[1].equalsIgnoreCase("disable");
+                    setLandFly(player, !disable);
+                }
+
+                case "claims" -> {
+                    OfflinePlayer target = (effectiveArgs.length >= 2 && !effectiveArgs[1].isBlank())
+                            ? resolveOfflinePlayer(effectiveArgs[1])
+                            : player;
+                    List<LandData> owned = claimManager.getLandsByOwner(target.getUniqueId());
+                    String names = owned.isEmpty() ? "None" : String.join(", ", owned.stream().map(LandData::getLandName).toList());
+                    int totalChunks = claimManager.countPlayerClaims(target.getUniqueId());
+                    player.sendMessage(msg(getMessageRaw("claiming.claims-list", "<gold>Claims for <white>{player}</white> (<white>{count}</white>): <yellow>{lands}</yellow>")
+                            .replace("{player}", target.getName() != null ? target.getName() : target.getUniqueId().toString())
+                            .replace("{count}", String.valueOf(totalChunks))
+                            .replace("{lands}", names)));
+                }
+
+                case "info" -> {
+                    if (chunkLand == null) {
+                        player.sendMessage(msg(getMessageRaw("info-and-border.unclaimed-status", "<green><bold>WILDERNESS</bold></green> <dark_gray>-</dark_gray> <red>You're in danger zone!</red>")));
+                    } else {
+                        player.sendMessage(msg(getMessageRaw("claiming.land-info", "<gold>Land: <white>{land}</white> <gray>| Owner: <white>{owner}</white> <gray>| Chunks: <aqua>{chunks}</aqua> <gray>| Bank: <green>${bank}</green>")
+                                .replace("{land}", chunkLand.getLandName())
+                                .replace("{owner}", getOwnerName(chunkLand.getOwner()))
+                                .replace("{chunks}", String.valueOf(chunkLand.getChunkKeys().size()))
+                                .replace("{bank}", formatMoney(chunkLand.getBankBalance()))));
+                    }
+                }
+
+                default -> player.sendMessage(msg(getMessageRaw("commands.usage", "<yellow>Type <white>/lands help</white> to see all available commands.")));
+            }
+        } catch (Exception ex) {
+            getLogger().warning("Error executing command: " + ex.getMessage());
+            try {
+                sender.sendMessage(msg(getMessageRaw("commands.unexpected-error", "<red>An issue occurred while running that command. Please try again.")));
+            } catch (Exception ignored) {
+            }
+        }
+        return true;
+    }
+
+    private String[] normalizeArgs(String cmdName, String[] args) {
+        String[] safeArgs = args != null ? args : new String[0];
+        return switch (cmdName) {
+            case "claim" -> prependArg("claim", safeArgs);
+            case "claims" -> prependArg("claims", safeArgs);
+            case "unclaim" -> prependArg("unclaim", safeArgs);
+            case "trust" -> prependArg("trust", safeArgs);
+            case "bank" -> prependArg("bank", safeArgs);
+            case "fly" -> prependArg("fly", safeArgs);
+            default -> safeArgs;
+        };
+    }
+
+    private String[] prependArg(String first, String[] rest) {
+        String[] out = new String[rest.length + 1];
+        out[0] = first;
+        System.arraycopy(rest, 0, out, 1, rest.length);
+        return out;
+    }
+
+    private LandData resolveEditableLand(Player player, Chunk chunk, boolean allowBypass, LandData.LandAction action) {
+        LandData land = claimManager.getClaim(chunk);
+        if (land == null) {
+            land = claimManager.getLandsByOwner(player.getUniqueId()).stream().findFirst().orElse(null);
+        }
+        if (land == null) return null;
+        if (allowBypass || land.hasAction(player.getUniqueId(), action)) {
+            return land;
+        }
+        return null;
+    }
+
+    private void handleDirectFlag(Player player, LandData chunkLand, boolean allowBypass, boolean autoSave, String flagKey, String[] args) {
+        LandData target
+  Land = resolveEditableLand(player, player.getLocation().getChunk(), allowBypass, LandData.LandAction.MANAGE_SETTINGS);
+        if (targetLand == null && chunkLand != null && allowBypass) {
+            targetLand = chunkLand;
+        }
+        if (targetLand == null) {
+            player.sendMessage(msg(getMessageRaw("claiming.not-owner", "<red>Only the land owner or authorized role can perform this action!")));
+            return;
+        }
+
+        boolean newVal;
+        if (args.length >= 2) {
+            String mode = args[1].toLowerCase(Locale.ROOT);
+            if (mode.equals("on") || mode.equals("enable") || mode.equals("enabled") || mode.equals("true")) {
+                newVal = true;
+            } else if (mode.equals("off") || mode.equals("disable") || mode.equals("disabled") || mode.equals("false")) {
+                newVal = false;
+            } else {
+                newVal = !targetLand.getFlag(flagKey, defaultFlags.getOrDefault(flagKey, false));
+            }
+        } else {
+            newVal = !targetLand.getFlag(flagKey, defaultFlags.getOrDefault(flagKey, false));
+        }
+
+        targetLand.setFlag(flagKey, newVal);
+        if (autoSave) claimManager.saveClaims();
+
+        String statusLabel = newVal
+                ? getMessageRaw("gui.status-enabled", "<green>ENABLED")
+                : getMessageRaw("gui.status-disabled", "<red>DISABLED");
+        player.sendMessage(msg(getMessageRaw("toggles.flag-set", "<yellow>Flag <white>{flag}</white> set to {status}<yellow>.")
+                .replace("{flag}", flagKey)
+                .replace("{status}", statusLabel)));
+    }
+
+    private OfflinePlayer resolveOfflinePlayer(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) return online;
+        return Bukkit.getOfflinePlayer(name);
+    }
+
+    private double parsePositiveDouble(String raw) {
+        try {
+            double val = Double.parseDouble(raw);
+            if (Double.isNaN(val) || Double.isInfinite(val) || val <= 0.0) return -1.0;
+            return val;
+        } catch (Exception ex) {
+            return -1.0;
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        try {
+            if (command == null || args == null) return Collections.emptyList();
+            String cmdName = command.getName().toLowerCase(Locale.ROOT);
+            if (!cmdName.equals("lands") && !cmdName.equals("land")) {
+                return Collections.emptyList();
+            }
+            if (args.length == 1) {
+                List<String> subs = List.of(
+                        "help", "claim", "unclaim", "create", "rename", "transfer", "delete", "info", "claims",
+                        "trust", "accept", "untrust", "role", "ban", "unban", "members", "leave",
+                        "setwarp", "warps", "warp", "setspawn", "spawn", "storage",
+                        "bank", "baltop", "settings", "flags", "border", "particles",
+                        "pvp", "mobs", "explosion", "combat", "fly", "reload"
+                );
+                String prefix = args[0] != null ? args[0].toLowerCase(Locale.ROOT) : "";
+                List<String> out = new ArrayList<>();
+                for (String s : subs) {
+                    if (s.startsWith(prefix)) out.add(s);
+                }
+                return out;
+            }
+            if (args.length == 2) {
+                String first = args[0] != null ? args[0].toLowerCase(Locale.ROOT) : "";
+                if (first.equals("trust") || first.equals("untrust") || first.equals("ban") || first.equals("unban") || first.equals("role") || first.equals("claims") || first.equals("transfer")) {
+                    List<String> players = new ArrayList<>();
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        players.add(p.getName());
+                    }
+                    return players;
+                }
+                if (first.equals("unclaim")) return List.of("all", "confirm");
+                if (first.equals("border")) return List.of("show", "disable");
+                if (first.equals("particles")) return List.of("on", "off");
+                if (first.equals("fly")) return List.of("disable");
+                if (first.equals("bank")) return List.of("add", "take", "money", "gui");
+                if (first.equals("members") || first.equals("warps")) return List.of("gui");
+                if (first.equals("pvp") || first.equals("combat")) return List.of("on", "off");
+            }
+        } catch (Exception ignored) {
+        }
+        return Collections.emptyList();
+    }
+
+    public String getOwnerName(UUID uuid) {
+        if (uuid == null) return "Unknown";
+        try {
+            OfflinePlayer off = Bukkit.getOfflinePlayer(uuid);
+            if (off.getName() != null && !off.getName().isBlank()) {
+                return off.getName();
+            }
+        } catch (Exception ignored) {
+        }
+        return uuid.toString().substring(0, 8);
+    }
+                                       }
+        
