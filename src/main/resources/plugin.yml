@@ -8,9 +8,30 @@ softdepend: [WorldGuard, Vault]
 
 commands:
   lands:
-    description: Main BlazeClaims / Lands command
+    description: Main Lands command
     usage: /lands help
     aliases: [land, claim, claims, unclaim, trust, bank, fly]
+  land:
+    description: Land management command
+    usage: /land help
+  claim:
+    description: Claim or manage claims
+    usage: /claim
+  claims:
+    description: View claims of a player or self
+    usage: /claims [playerName]
+  unclaim:
+    description: Unclaim chunks
+    usage: /unclaim [all|confirm]
+  trust:
+    description: Trust a player or accept invite
+    usage: /trust <playerName|accept>
+  bank:
+    description: Manage land bank
+    usage: /bank [add|take|money] [amount]
+  fly:
+    description: Toggle land fly
+    usage: /fly [disable]
 
 permissions:
   blazeclaims.admin:
