@@ -3,20 +3,20 @@ version: 1.0.0
 main: com.ayush.blazeclaims.BlazeClaims
 api-version: '1.21'
 author: Ayush
-description: Lands-style land claiming plugin for BLAZESMP
-softdepend: [WorldGuard]
+description: Full Lands-style claiming, roles, upkeep, warps, bank, storage, flags, and WorldGuard region plugin
+softdepend: [WorldGuard, Vault]
 
 commands:
-  claims:
-    description: Open BlazeClaims menu or manage land claims
-    usage: /claims <claim|unclaim|trust|untrust|menu|border|info>
-    aliases: [claim, land, lands]
+  lands:
+    description: Main BlazeClaims / Lands command
+    usage: /lands help
+    aliases: [land, claim, claims, unclaim, trust, bank, fly]
 
 permissions:
   blazeclaims.admin:
-    description: Admin bypass and override permissions
+    description: Full admin bypass and reload permissions
     default: op
   blazeclaims.use:
-    description: Basic permission to use BlazeClaims
+    description: Standard player permission for BlazeClaims
     default: true
     
