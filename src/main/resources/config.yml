@@ -15,6 +15,7 @@ settings:
   upkeep-enabled: true
   upkeep-cost-per-chunk: 10.0
   upkeep-interval-seconds: 3600
+  upkeep-missed-cycles-before-unclaim: 3
 
 worldguard:
   enabled: true
@@ -36,6 +37,9 @@ default-flags:
 gui:
   main-menu-title: "BLAZECLAIMS - Land Settings"
   storage-menu-title: "BLAZECLAIMS - Land Storage"
+  members-menu-title: "BLAZECLAIMS - Members"
+  warps-menu-title: "BLAZECLAIMS - Warps"
+  bank-menu-title: "BLAZECLAIMS - Land Bank"
   enabled-icon: LIME_DYE
   disabled-icon: RED_DYE
   border-button-icon: COMPASS
