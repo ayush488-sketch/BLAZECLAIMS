@@ -1,0 +1,33 @@
+settings:
+  default-claim-limit: 10
+  show-enter-leave-titles: true
+  show-danger-zone-message: true
+  title-fade-in-ms: 200
+  title-stay-ms: 1200
+  title-fade-out-ms: 300
+  border-particle-seconds: 10
+  border-particle-type: HAPPY_VILLAGER
+  auto-save-on-change: true
+  allow-admin-bypass: true
+
+worldguard:
+  enabled: true
+  auto-generate-region-files: true
+  region-folder: "regions"
+  sync-interval-seconds: 5
+  override-wilderness-in-regions: true
+
+default-flags:
+  pvp: false
+  explosions: false
+  fire-spread: false
+  mob-griefing: false
+  container-access: false
+  door-interact: false
+
+gui:
+  main-menu-title: "BLAZECLAIMS - Land Settings"
+  enabled-icon: LIME_DYE
+  disabled-icon: RED_DYE
+  border-button-icon: COMPASS
+  
