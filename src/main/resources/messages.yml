@@ -11,7 +11,7 @@ commands:
 help:
   header: "<gold><bold>=== BLAZECLAIMS COMMANDS ===</bold></gold>"
   line-claim: "<yellow>/land claim <gray>| <white>/claim <gray>- Claim current chunk"
-  line-create: "<yellow>/land create <name> <gray>| <white>delete <name> <gray>| <white>info <gray>- Manage named lands"
+  line-create: "<yellow>/land create <name> <gray>| <white>delete <name> <gray>| <white>rename <newName> <gray>| <white>transfer <player> <gray>| <white>info"
   line-unclaim: "<yellow>/land unclaim <gray>| <white>unclaim all <gray>| <white>unclaim confirm"
   line-trust: "<yellow>/trust <player> <gray>| <white>/trust accept <gray>| <white>/land members <gray>| <white>role <player> <role>"
   line-ban: "<yellow>/land ban <player> <gray>| <white>/lands unban <player> <gray>| <white>/land leave <name>"
@@ -27,11 +27,14 @@ claiming:
   confirm-required: "<gold>Warning: Type <white>/{cmd} confirm</white> within <white>{seconds}s</white> to unclaim all (<white>{count}</white> chunks)!"
   nothing-to-confirm: "<gray>You have no pending unclaim confirmation."
   already-claimed: "<red>This chunk is already claimed by <white>{owner}</white> (<white>{land}</white>)!"
+  name-taken: "<red>A land with name <white>{land}</white> already exists!"
   not-claimed: "<red>This chunk is not claimed!"
   not-owner: "<red>Only the land owner or authorized role can perform this action!"
   limit-reached: "<red>You have reached your maximum claim limit of <white>{limit}</white>!"
   land-created: "<green>Created land <white>{land}</white>!"
   land-deleted: "<yellow>Deleted land <white>{land}</white> and removed its claims."
+  land-renamed: "<green>Renamed land to <white>{land}</white>!"
+  land-transferred: "<gold>Transferred ownership of <white>{land}</white> to <white>{owner}</white>!"
   land-not-found: "<red>Land <white>{land}</white> was not found!"
   land-left: "<yellow>You left land <white>{land}</white>."
   cannot-leave-owner: "<red>Owners cannot leave their own land. Use <white>/land delete {land}</white> instead."
@@ -43,7 +46,8 @@ claiming:
   claims-list: "<gold>Claims for <white>{player}</white> (<white>{count}</white>): <yellow>{lands}</yellow>"
   land-info: "<gold>Land: <white>{land}</white> <gray>| Owner: <white>{owner}</white> <gray>| Chunks: <aqua>{chunks}</aqua> <gray>| Bank: <green>${bank}</green>"
   upkeep-charged: "<yellow>Land <white>{land}</white> upkeep of <red>${cost}</red> deducted from bank."
-  upkeep-warning: "<red>Warning: Land <white>{land}</white> could not pay upkeep of <white>${cost}</white>!"
+  upkeep-warning: "<red>Warning: Land <white>{land}</white> missed upkeep (<white>${cost}</white>)! Strike <white>{missed}/{max}</white>."
+  upkeep-expired: "<red>Land <white>{land}</white> lost its claims due to unpaid upkeep!"
 
 trust-and-ban:
   trust-usage: "<yellow>Usage: /trust <playerName> or /trust accept"
