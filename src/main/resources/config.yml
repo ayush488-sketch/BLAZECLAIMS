@@ -9,6 +9,12 @@ settings:
   border-particle-type: HAPPY_VILLAGER
   auto-save-on-change: true
   allow-admin-bypass: true
+  storage-rows: 3
+  confirm-timeout-seconds: 20
+  teleport-warmup-seconds: 3
+  upkeep-enabled: true
+  upkeep-cost-per-chunk: 10.0
+  upkeep-interval-seconds: 3600
 
 worldguard:
   enabled: true
@@ -21,12 +27,15 @@ default-flags:
   pvp: false
   explosions: false
   fire-spread: false
+  mob-spawn: true
   mob-griefing: false
   container-access: false
   door-interact: false
+  combat: true
 
 gui:
   main-menu-title: "BLAZECLAIMS - Land Settings"
+  storage-menu-title: "BLAZECLAIMS - Land Storage"
   enabled-icon: LIME_DYE
   disabled-icon: RED_DYE
   border-button-icon: COMPASS
