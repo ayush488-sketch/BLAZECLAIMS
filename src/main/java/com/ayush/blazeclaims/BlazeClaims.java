@@ -1055,8 +1055,9 @@ public class BlazeClaims extends JavaPlugin implements TabCompleter {
     }
 
     private void handleDirectFlag(Player player, LandData chunkLand, boolean allowBypass, boolean autoSave, String flagKey, String[] args) {
-        LandData target
-  Land = resolveEditableLand(player, player.getLocation().getChunk(), allowBypass, LandData.LandAction.MANAGE_SETTINGS);
+                        LandData targetLand
+        = resolveEditableLand(player, player.getLocation().getChunk(), allowBypass, LandData.LandAction.MANAGE_SETTINGS);
+        
         if (targetLand == null && chunkLand != null && allowBypass) {
             targetLand = chunkLand;
         }
