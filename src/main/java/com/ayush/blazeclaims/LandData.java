@@ -33,6 +33,7 @@ public class LandData {
     private String landName;
     private UUID owner;
     private double bankBalance;
+    private int missedUpkeepCycles;
     private Location spawnLocation;
     private final Set<String> chunkKeys = new HashSet<>();
     private final Map<UUID, Role> memberRoles = new HashMap<>();
@@ -45,6 +46,7 @@ public class LandData {
         this.landName = (landName != null && !landName.isBlank()) ? landName : "Land";
         this.owner = owner;
         this.bankBalance = 0.0;
+        this.missedUpkeepCycles = 0;
         if (defaultFlags != null) {
             for (Map.Entry<String, Boolean> entry : defaultFlags.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null) {
@@ -99,6 +101,22 @@ public class LandData {
         if (this.bankBalance < amount) return false;
         this.bankBalance -= amount;
         return true;
+    }
+
+    public int getMissedUpkeepCycles() {
+        return missedUpkeepCycles;
+    }
+
+    public void setMissedUpkeepCycles(int cycles) {
+        this.missedUpkeepCycles = Math.max(0, cycles);
+    }
+
+    public void incrementMissedUpkeepCycles() {
+        this.missedUpkeepCycles++;
+    }
+
+    public void resetMissedUpkeepCycles() {
+        this.missedUpkeepCycles = 0;
     }
 
     public Location getSpawnLocation() {
@@ -255,5 +273,5 @@ public class LandData {
             return null;
         }
     }
-                       }
-  
+                 }
+            
